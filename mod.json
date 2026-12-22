@@ -6,6 +6,10 @@
   "version": "1.3.1",
   "summary": "Choose how the goggles' button clicks sound (soft clicks, chimes, bubbles, wood or a quiet tick) and how loud the buzzer is.",
   "description": "Replaces the navigation clicks (move, select, back) and the connected chime with designed buzzer patterns. Warnings, recording and every other sound keep their stock pattern. A volume slider makes the sounds quieter or up to about twice as loud; with Apply to all sounds on (the default) the volume and Off cover every buzzer sound, warnings included. Turn it off to keep warnings at the stock volume and never silent. A new choice or volume applies at once and plays once as a preview.",
+  "images": [
+    "docs/screenshots/settings1.png",
+    "docs/screenshots/settings2.png"
+  ],
   "authors": [
     {
       "name": "Zuim"
