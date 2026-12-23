@@ -28,4 +28,5 @@ buzzer is driven exactly as the stock UI drives it. For Apply to all sounds it a
 duty of DJI's notes there (or sleeps through them for Off). Details and the options considered:
 [docs/architecture.md](https://github.com/tinkerglass-org/tinkerglass/blob/main/docs/architecture.md#sounds).
 
-Experimental until it has been checked on the goggles ([docs/safety.md](https://github.com/tinkerglass-org/tinkerglass/blob/main/docs/safety.md)).
+On Goggles N3 firmware `01.00.0900`, custom Move and Back sounds worked in a bench test.
+Warning tones have not yet been tested on N3.
