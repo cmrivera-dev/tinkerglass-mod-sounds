@@ -5,6 +5,7 @@
  *   duty <duty> <volume>         the scaled duty
  *   note <choice> <volume> <all> <duty>
  *                                the duty a note of DJI's player gets, -1 = silent
+ *   mute <choice> <all>          "mute" if direct buzzer calls are silenced, else "pass"
  *   sets                         "<set>\t<kind>\t hz/duty/ms ..." for every pattern
  * Every answer ends with "--". SPDX-License-Identifier: AGPL-3.0-or-later */
 #include <stdio.h>
@@ -45,6 +46,8 @@ int main(void) {
             printf("%d\n", snd_duty(atoi(f[1]), atoi(f[2])));
         } else if (!strcmp(f[0], "note") && f[4]) {
             printf("%d\n", snd_note_duty(snd_choice(f[1]), atoi(f[2]), atoi(f[3]), atoi(f[4])));
+        } else if (!strcmp(f[0], "mute") && f[2]) {
+            printf("%s\n", snd_all_muted(snd_choice(f[1]), atoi(f[2])) ? "mute" : "pass");
         } else if (!strcmp(f[0], "sets")) {
             for (int s = 0; s < SND_NSETS; s++)
                 for (int k = 0; k < SND_KINDS; k++) {

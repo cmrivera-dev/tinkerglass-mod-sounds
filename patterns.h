@@ -188,12 +188,18 @@ static inline int snd_decide(int c, int volume, const char *wav, unsigned count,
     return SND_PLAY;
 }
 
+/* Off with Apply to all sounds: every buzzer note is silent, including the
+ * direct entry points that drive the PWM without gs_buzzer_playback. */
+static inline int snd_all_muted(int c, int all) {
+    return all && c == SND_OFF;
+}
+
 /* The duty to play one of DJI's own notes with (one the UI's sound passed on
  * to DJI's player), -1 to keep it silent. Our own notes never come here:
  * they are scaled once, by play(). */
 static inline int snd_note_duty(int c, int volume, int all, int duty) {
+    if (snd_all_muted(c, all)) return -1;
     if (!all) return duty;
-    if (c == SND_OFF) return -1;
     return snd_duty(duty, volume);
 }
 

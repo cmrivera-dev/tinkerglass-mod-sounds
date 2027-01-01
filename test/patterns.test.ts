@@ -32,6 +32,9 @@ const duty = (d: number, v: number) => Number(run(["duty", String(d), String(v)]
 /** the duty a note of DJI's player gets (-1 = silent) */
 const note = (choice: string, volume: number, all: boolean, d: number) =>
   Number(run(["note", choice, String(volume), all ? "1" : "0", String(d)])[0][0]);
+/** whether direct buzzer entry points (N3 warnings and pairing) are muted */
+const directMute = (choice: string, all: boolean) =>
+  run(["mute", choice, all ? "1" : "0"])[0][0];
 
 const manifest = validateManifest(JSON.parse(readFileSync(resolve(HERE, "../mod.json"), "utf8")));
 const SETS = ["Soft click", "Chime", "Bubble", "Wood", "Tick"];
@@ -187,4 +190,10 @@ test("Apply to all sounds on: DJI's own notes get the volume, and Off silences t
 test("Apply to all sounds off: DJI's own notes stay stock, even with Off", () => {
   for (const choice of ["Original", ...SETS, "Off"])
     for (const v of [10, 200]) assert.equal(note(choice, v, false, 8), 8, `${choice} ${v} %`);
+});
+
+test("direct buzzer entry points are muted only with Off and Apply to all sounds on", () => {
+  for (const choice of ["Original", ...SETS]) assert.equal(directMute(choice, true), "pass", choice);
+  for (const choice of ["Original", ...SETS, "Off"]) assert.equal(directMute(choice, false), "pass", choice);
+  assert.equal(directMute("Off", true), "mute");
 });

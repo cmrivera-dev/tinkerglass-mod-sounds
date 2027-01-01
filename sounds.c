@@ -20,6 +20,15 @@
  * of sounding, so DJI's timing, repeats and stop stay as they are. Notes from
  * our own thread are already scaled and pass untouched.
  *
+ * On Goggles N3, libapp_util.so's warning and pairing entry points
+ * (gs_buzzer_warning, gs_buzzer_BatWarning, gs_buzzer_pairing,
+ * gs_buzzer_pairing_done) drive the PWM directly instead of calling
+ * gs_buzzer_playback. Those are wrapped too: with Apply to all sounds and Off
+ * they return without playing, otherwise they forward to the stock function.
+ * gs_buzzer_play_note reaches gs_buzzer_playback, so the hook above covers it;
+ * gs_buzzer_enable_bat sets battery-warning policy, not a sound, and is left
+ * untouched.
+ *
  * The settings are live: the loader's change notice (tg_mod_changed) re-reads them and plays
  * the new choice or volume once as a preview, so no UI reload is needed.
  * SPDX-License-Identifier: AGPL-3.0-or-later
@@ -43,6 +52,7 @@ typedef int (*buzzer_play_fn)(unsigned int, const char *, bool, unsigned int);
 typedef void *(*get_instance_fn)(void);
 typedef int (*play_back_fn)(void *, int, int, int);
 typedef int (*gs_playback_fn)(void *, unsigned int, unsigned int, int);
+typedef long (*direct_buzzer_fn)(void *, unsigned long, unsigned long, unsigned long);
 
 static const tg_host *H;
 static int g_active;                 /* tg_mod_init ran and DJI's buzzer API was found */
@@ -51,6 +61,10 @@ static int g_volume = SND_VOL_DEFAULT;
 static int g_all = 1;                /* volume and Off apply to every buzzer sound */
 static buzzer_play_fn g_real_play;
 static gs_playback_fn g_real_note;   /* the real gs_buzzer_playback */
+static direct_buzzer_fn g_real_warning;
+static direct_buzzer_fn g_real_bat_warning;
+static direct_buzzer_fn g_real_pairing;
+static direct_buzzer_fn g_real_pairing_done;
 static pthread_t g_worker;           /* our thread: its notes are scaled already */
 static get_instance_fn g_instance;   /* BuzzerManager::getInstance() */
 static play_back_fn g_play_back;     /* BuzzerManager::playBack(int, int, int) */
@@ -111,6 +125,46 @@ int gs_buzzer_playback(void *buzzer, unsigned int hz, unsigned int duty, int ms)
     return real ? real(buzzer, hz, duty, ms) : -1;
 }
 
+static int direct_muted(void) {
+    return __atomic_load_n(&g_active, __ATOMIC_ACQUIRE) &&
+           snd_all_muted(__atomic_load_n(&g_choice, __ATOMIC_RELAXED), __atomic_load_n(&g_all, __ATOMIC_RELAXED));
+}
+
+static long direct_forward(direct_buzzer_fn *slot, const char *name, void *a, unsigned long b, unsigned long c,
+                           unsigned long d) {
+    direct_buzzer_fn real = __atomic_load_n(slot, __ATOMIC_RELAXED);
+    if (!real) {
+        real = (direct_buzzer_fn)tg_sym_next(name, NULL);
+        __atomic_store_n(slot, real, __ATOMIC_RELAXED);
+    }
+    return real ? real(a, b, c, d) : 0;
+}
+
+/* Exported: Goggles N3's warning and pairing sounds bypass gs_buzzer_playback. */
+__attribute__((visibility("default")))
+long gs_buzzer_warning(void *a, unsigned long b, unsigned long c, unsigned long d) {
+    if (direct_muted()) return 0;
+    return direct_forward(&g_real_warning, "gs_buzzer_warning", a, b, c, d);
+}
+
+__attribute__((visibility("default")))
+long gs_buzzer_BatWarning(void *a, unsigned long b, unsigned long c, unsigned long d) {
+    if (direct_muted()) return 0;
+    return direct_forward(&g_real_bat_warning, "gs_buzzer_BatWarning", a, b, c, d);
+}
+
+__attribute__((visibility("default")))
+long gs_buzzer_pairing(void *a, unsigned long b, unsigned long c, unsigned long d) {
+    if (direct_muted()) return 0;
+    return direct_forward(&g_real_pairing, "gs_buzzer_pairing", a, b, c, d);
+}
+
+__attribute__((visibility("default")))
+long gs_buzzer_pairing_done(void *a, unsigned long b, unsigned long c, unsigned long d) {
+    if (direct_muted()) return 0;
+    return direct_forward(&g_real_pairing_done, "gs_buzzer_pairing_done", a, b, c, d);
+}
+
 static void play(const snd_pattern *p) {
     void *mgr = g_instance();
     if (!mgr) return;
@@ -135,12 +189,8 @@ static int read_volume(void) {
 }
 
 static int read_all(void) {
-#ifdef TG_FLAT
-    return 0;   /* Goggles N3: keep stock warning volume even with a saved setting. */
-#else
     char v[8];
     return H->cfg_get(NULL, "all", v, sizeof v) <= 0 || strcmp(v, "0") != 0;   /* unset: on */
-#endif
 }
 
 /* Play the current choice once at the current volume (after a change). */
